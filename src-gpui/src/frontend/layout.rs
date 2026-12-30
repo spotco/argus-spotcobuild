@@ -12,7 +12,7 @@ mod status;
 const MIN_PAGE_CONTENT_WIDTH: f32 = 160.;
 /// The page width the side navigation gives way to: below it the
 /// navigation narrows (down to the rail), its saved width unchanged.
-const MIN_INTERACTIVE_PAGE_WIDTH: f32 = 256.;
+const MIN_INTERACTIVE_PAGE_WIDTH: f32 = 64.;
 const NAV_INSET: f32 = 4.;
 const NAV_SPACING: f32 = 12.;
 /// The page bar's compact levels (`fit_toolbar`), after the full bar (0):
@@ -2288,14 +2288,16 @@ impl Desktop {
         }
         if let Some((kind, origin, start)) = &self.nav.drag {
             if kind == "details" {
-                self.process.details_width.value = Self::clamp_details_width(
+                self.process.details_width.value = self.clamp_details_width(
                     *start - mirror::logical_x(event.position.x - origin.x),
                     window,
                 );
                 cx.notify();
             } else if kind == "perf-sidebar" {
-                self.perf.sidebar_width.value =
-                    (*start + mirror::logical_x(event.position.x - origin.x)).clamp(200., 440.);
+                self.perf.sidebar_width.value = self.clamp_perf_sidebar_width(
+                    *start + mirror::logical_x(event.position.x - origin.x),
+                    window,
+                );
                 cx.notify();
             } else if kind == "vitals" {
                 self.drag_vitals(*start, f32::from(event.position.y - origin.y), cx);

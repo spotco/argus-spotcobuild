@@ -15,9 +15,9 @@ impl Desktop {
     }
 
     pub(super) fn vitals_limit(&self) -> Pixels {
-        let full = px(maximum() + GAP);
-        self.process.page_height.get().map_or(full, |height| {
-            (height - self.minimum_process_table_height()).clamp(px(0.), full)
+        let fallback = px(maximum() + GAP);
+        self.process.page_height.get().map_or(fallback, |height| {
+            (height - self.minimum_process_table_height()).max(px(0.))
         })
     }
 
@@ -139,7 +139,7 @@ impl Desktop {
                     this.process.vitals.preview = None;
                     if event.click_count >= 2 {
                         this.nav.drag = None;
-                        this.save_vitals_height(Some(this.largest_vitals_height()), cx);
+                        this.save_vitals_height(Some(maximum().min(this.largest_vitals_height())), cx);
                     } else {
                         this.nav.drag = Some(("vitals".into(), event.position, f32::from(height)));
                         cx.notify();

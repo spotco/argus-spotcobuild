@@ -98,8 +98,12 @@ const FACT_NAME_WIDTH: f32 = 84.;
 const FACT_NAME_SHARE: f32 = 0.4;
 /// Pane width change per arrow key.
 const KEY_STEP: f32 = 16.;
-/// Largest share of the window the pane takes.
-const WINDOW_SHARE: f32 = 0.45;
+/// Minimum natural content width inside the details pane before horizontal scrolling activates.
+const DETAILS_CONTENT_MIN_WIDTH: f32 = 258.;
+/// Minimum width left for the process list so the splitter handle stays reachable.
+const DETAILS_MIN_LIST_WIDTH: f32 = 48.;
+/// Horizontal margins (12 px each side) + 1 px card border each side around the process workspace.
+const PROCESS_CARD_CHROME: f32 = 26.;
 /// Overview tip text size and line height.
 const TIP_SIZE: f32 = 12.;
 const TIP_LINE_HEIGHT: f32 = 1.5;
@@ -122,27 +126,35 @@ const KEY_BASELINE: f32 = 15.;
 const KEY_DROP: f32 = 4.;
 
 impl Desktop {
-    pub(in crate::frontend) const DETAILS_MIN_WIDTH: f32 = 300.;
-    pub(in crate::frontend) const DETAILS_MAX_WIDTH: f32 = 560.;
+    pub(in crate::frontend) const DETAILS_MIN_WIDTH: f32 = 40.;
 
-    /// A saved or dragged width within the pane's limits.
-    pub(in crate::frontend) fn clamp_details_width(width: f32, window: &Window) -> f32 {
+    /// Widest the pane can grow inside the process workspace card while keeping
+    /// the splitter handle reachable on the left edge.
+    pub(in crate::frontend) fn max_details_width(&self, window: &Window) -> f32 {
+        (f32::from(window.viewport_size().width)
+            - self.chart_nav_width(window)
+            - PROCESS_CARD_CHROME
+            - DETAILS_MIN_LIST_WIDTH)
+            .max(Self::DETAILS_MIN_WIDTH)
+            .round()
+    }
+
+    /// A saved or dragged width within the window's physical limits.
+    pub(in crate::frontend) fn clamp_details_width(&self, width: f32, window: &Window) -> f32 {
         let width = if width.is_finite() {
             width.round()
         } else {
             f32::from(theme::dimension("detailsWidth"))
         };
-        width
-            .clamp(Self::DETAILS_MIN_WIDTH, Self::DETAILS_MAX_WIDTH)
-            .min(f32::from(window.viewport_size().width) * WINDOW_SHARE)
+        width.clamp(Self::DETAILS_MIN_WIDTH, self.max_details_width(window))
     }
 
-    /// The width the pane occupies: never more than its share of a narrow window.
+    /// The width the pane occupies, bounded only so it stays inside the window.
     pub(in crate::frontend) fn details_display_width(&self, window: &Window) -> f32 {
         self.process
             .details_width
             .value
-            .min(f32::from(window.viewport_size().width) * WINDOW_SHARE)
+            .clamp(Self::DETAILS_MIN_WIDTH, self.max_details_width(window))
             .max(1.)
     }
 
@@ -428,17 +440,31 @@ impl Desktop {
             })
             .child(
                 div()
-                    .id("details-scroll")
-                    .track_scroll(&scroll)
+                    .relative()
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scroll()
-                    .pt(px(14.))
-                    .pb(px(16.))
-                    .pl(px(16.))
-                    .pr(px(16. + scrollbar::SIZE))
-                    .child(body)
-                    .child(scrollbar::scrollbar("details-scrollbar", &scroll, p.dark)),
+                    .child(
+                        div()
+                            .id("details-scroll")
+                            .track_scroll(&scroll)
+                            .absolute()
+                            .inset_0()
+                            .overflow_scroll()
+                            .pt(px(14.))
+                            .pb(px(16.))
+                            .pl(px(16.))
+                            .pr(px(16. + scrollbar::SIZE))
+                            .child(
+                                div()
+                                    .min_w(px(DETAILS_CONTENT_MIN_WIDTH))
+                                    .w_full()
+                                    .child(body),
+                            ),
+                    )
+                    .child(scrollbar::scrollbar("details-scrollbar", &scroll, p.dark))
+                    .child(
+                        scrollbar::scrollbar("details-hscrollbar", &scroll, p.dark).horizontal(),
+                    ),
             )
             .children(actions);
         // Another selection fades in where the last one was.
@@ -533,7 +559,7 @@ impl Desktop {
                     let start = this.details_display_width(window);
                     if event.click_count >= 2 {
                         this.nav.drag = None;
-                        let target = Self::clamp_details_width(
+                        let target = this.clamp_details_width(
                             f32::from(theme::dimension("detailsWidth")),
                             window,
                         );
@@ -553,10 +579,10 @@ impl Desktop {
                     "left" => this.process.details_width.value + KEY_STEP,
                     "right" => this.process.details_width.value - KEY_STEP,
                     "home" => Self::DETAILS_MIN_WIDTH,
-                    "end" => Self::DETAILS_MAX_WIDTH,
+                    "end" => this.max_details_width(window),
                     _ => return,
                 };
-                let width = Self::clamp_details_width(width, window);
+                let width = this.clamp_details_width(width, window);
                 this.process.details_width = PanelSize::new(width);
                 this.prefs.set("detailsWidth", width);
                 cx.stop_propagation();
@@ -871,7 +897,8 @@ impl Desktop {
                 })
                 .fold(0., f32::max)
         });
-        let content = self.details_display_width(window) - 32. - scrollbar::SIZE;
+        let content = (self.details_display_width(window) - 32. - scrollbar::SIZE)
+            .max(DETAILS_CONTENT_MIN_WIDTH);
         widest.clamp(
             FACT_NAME_WIDTH,
             (content * FACT_NAME_SHARE).max(FACT_NAME_WIDTH),
@@ -1238,13 +1265,12 @@ impl Desktop {
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         };
         let mut row = div()
-            .flex_shrink_0()
+            .min_w(px(DETAILS_CONTENT_MIN_WIDTH + 32.))
+            .w_full()
             .flex()
             .gap(px(8.))
             .px(px(16.))
             .py(px(12.))
-            .border_t_1()
-            .border_color(p.stroke)
             .child(
                 action_button(
                     "details-end",
@@ -1274,7 +1300,14 @@ impl Desktop {
                     .hover(move |style| style.bg(control_hover)),
             );
         }
-        row.into_any_element()
+        div()
+            .id("details-actions-scroll")
+            .flex_shrink_0()
+            .overflow_x_scroll()
+            .border_t_1()
+            .border_color(p.stroke)
+            .child(row)
+            .into_any_element()
     }
 
     fn details_exited(&self, cx: &mut Context<Self>) -> AnyElement {

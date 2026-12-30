@@ -18,8 +18,12 @@ pub(super) const ROW_GAP: f32 = 4.;
 /// The text size of a row's lines under its title.
 const SMALL_TEXT: f32 = 12.;
 pub(super) const SIDE_DEFAULT: f32 = 248.;
+/// Natural minimum content width for device rail rows before horizontal scrolling activates.
 pub(super) const SIDE_MIN: f32 = 200.;
-pub(super) const SIDE_MAX: f32 = 440.;
+/// Narrowest draggable width for the performance device sidebar.
+const SIDE_DRAG_MIN: f32 = 48.;
+/// Minimum width reserved for the detail card so the splitter stays reachable.
+const SIDE_MIN_CARD_WIDTH: f32 = 64.;
 /// Space between the device list and the detail card.
 pub(super) const PAGE_GAP: f32 = 12.;
 /// The narrowest chart beside the device list: below it the list folds
@@ -843,14 +847,28 @@ impl Desktop {
         controls.into_any_element()
     }
 
-    /// The device list's width: at most half the page, so the detail never gets squeezed.
+    /// Widest the device sidebar can grow inside the performance page while keeping
+    /// the splitter reachable.
+    fn side_max(page: f32) -> f32 {
+        (page - PAGE_GAP - SIDE_MIN_CARD_WIDTH).max(SIDE_DRAG_MIN)
+    }
+
+    /// Clamps a dragged performance sidebar width to the page's physical bounds.
+    pub(in crate::frontend) fn clamp_perf_sidebar_width(&self, width: f32, window: &Window) -> f32 {
+        let width = if width.is_finite() {
+            width.round()
+        } else {
+            SIDE_DEFAULT
+        };
+        width.clamp(SIDE_DRAG_MIN, Self::side_max(self.page_width(window)))
+    }
+
+    /// The device list's width: freely draggable across the page.
     fn side_width(&self, page: f32) -> f32 {
         self.perf
             .sidebar_width
             .value
-            .min(SIDE_MAX)
-            .min(page / 2.)
-            .max(SIDE_MIN)
+            .clamp(SIDE_DRAG_MIN, Self::side_max(page))
             .round()
     }
 
@@ -859,13 +877,13 @@ impl Desktop {
         f32::from(window.viewport_size().width) - navigation - 2. * PAGE_GAP
     }
 
-    /// Whether the device list folds away: beside it, the detail card would
-    /// leave its charts less than `MIN_DEVICE_GRAPH_WIDTH`.
+    /// Whether the device list folds away: only when the window itself is too
+    /// narrow for the default rail + a minimum chart, never because the user
+    /// dragged the sidebar wider.
     pub(in crate::frontend) fn compact_device_layout(&self, window: &Window) -> bool {
         let page = self.page_width(window);
-        let side = self.side_width(page);
         let chrome = CARD_BORDER_WIDTH + CARD_HORIZONTAL_PADDING + scrollbar::SIZE;
-        page - side - PAGE_GAP - chrome < MIN_DEVICE_GRAPH_WIDTH
+        page - SIDE_MIN - PAGE_GAP - chrome < MIN_DEVICE_GRAPH_WIDTH
     }
 
     /// The detail card's content height (the interface's `100cqh`), once laid
@@ -1073,7 +1091,8 @@ impl Desktop {
         let page = self.page_width(window);
         let compact = self.compact_device_layout(window);
         let side_width = self.side_width(page);
-        let title_width = px(side_width
+        let content_side_width = side_width.max(SIDE_MIN);
+        let title_width = px(content_side_width
             - scrollbar::SIZE
             - 2.
             - ROW_PADDING_LEFT
@@ -1168,41 +1187,16 @@ impl Desktop {
         }
         // Reserve `scrollbar::SIZE` on the right whether or not the bar shows.
         let mut list = div()
-            .id("devices")
-            .track_scroll(&device_list)
             .relative()
-            .w(px(side_width))
-            .flex_shrink_0()
-            .overflow_y_scroll()
+            .min_w(px(SIDE_MIN - scrollbar::SIZE))
+            .w_full()
             .flex()
             .flex_col()
-            .pr(px(scrollbar::SIZE))
-            // The list's own menu, where no row takes the press.
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener(|this, _, window, cx| this.device_menu(None, window, cx)),
-            )
-            // A dragged row follows the pointer and the others make room.
-            .on_drag_move(cx.listener({
-                let rail = rail.clone();
-                move |_, event: &DragMoveEvent<DevicePayload>, _, cx| {
-                    let pointer = f32::from(event.event.position.y);
-                    rail.update(cx, |rail, _| rail.follow(pointer, px(ROW_GAP)));
-                    cx.notify();
-                }
-            }))
-            .on_drop(cx.listener({
-                let rail = rail.clone();
-                move |this, _: &DevicePayload, _, cx| {
-                    this.finish_device_drag(&rail, !cx.reduce_motion(), cx);
-                    cx.notify();
-                }
-            }))
             .child(
                 div()
                     .absolute()
                     .left_0()
-                    .right(px(scrollbar::SIZE))
+                    .right_0()
                     .top(mark_top)
                     .h(selected_height)
                     .border_1()
@@ -1549,9 +1543,46 @@ impl Desktop {
             );
         let chrome = self.perf.card_chrome.clone();
         let owner = cx.entity().downgrade();
+        let list_view = div()
+            .relative()
+            .w(px(side_width))
+            .h_full()
+            .flex_shrink_0()
+            .child(
+                div()
+                    .id("devices")
+                    .track_scroll(&device_list)
+                    .absolute()
+                    .inset_0()
+                    .overflow_scroll()
+                    .pr(px(scrollbar::SIZE))
+                    // The list's own menu, where no row takes the press.
+                    .on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(|this, _, window, cx| this.device_menu(None, window, cx)),
+                    )
+                    // A dragged row follows the pointer and the others make room.
+                    .on_drag_move(cx.listener({
+                        let rail = rail.clone();
+                        move |_, event: &DragMoveEvent<DevicePayload>, _, cx| {
+                            let pointer = f32::from(event.event.position.y);
+                            rail.update(cx, |rail, _| rail.follow(pointer, px(ROW_GAP)));
+                            cx.notify();
+                        }
+                    }))
+                    .on_drop(cx.listener({
+                        let rail = rail.clone();
+                        move |this, _: &DevicePayload, _, cx| {
+                            this.finish_device_drag(&rail, !cx.reduce_motion(), cx);
+                            cx.notify();
+                        }
+                    }))
+                    .child(list),
+            )
+            .child(scrollbar::scrollbar("devices-scrollbar", &device_list, p.dark))
+            .child(scrollbar::scrollbar("devices-hscrollbar", &device_list, p.dark).horizontal());
         let device_card = div()
-            .id("device-content")
-            .track_scroll(&self.perf.device_scroll)
+            .relative()
             .flex_1()
             .min_w_0()
             .min_h_0()
@@ -1559,17 +1590,31 @@ impl Desktop {
             .border_color(p.stroke)
             .rounded(px(8.))
             .bg(p.layer)
-            .overflow_y_scroll()
-            // A sideways gesture at the end of a sensor table stays on that axis.
-            .when(cpu_details, |card| card.restrict_scroll_to_axis())
-            .flex()
-            .flex_col()
-            // Always reserve the scrollbar gutter so content width stays stable.
-            .pr(px(scrollbar::SIZE))
-            .child(content)
+            .overflow_hidden()
+            .child(
+                div()
+                    .id("device-content")
+                    .track_scroll(&self.perf.device_scroll)
+                    .absolute()
+                    .inset_0()
+                    .overflow_scroll()
+                    // A sideways gesture at the end of a sensor table stays on that axis.
+                    .when(cpu_details, |card| card.restrict_scroll_to_axis())
+                    .flex()
+                    .flex_col()
+                    // Always reserve the scrollbar gutter so content width stays stable.
+                    .pr(px(scrollbar::SIZE))
+                    .child(content),
+            )
             // Keep the scrollbar track clear of the card's 8 px rounded corners.
             .child(
                 scrollbar::scrollbar("device-scrollbar", &self.perf.device_scroll, p.dark)
+                    .border(1.)
+                    .track_margin(8.),
+            )
+            .child(
+                scrollbar::scrollbar("device-hscrollbar", &self.perf.device_scroll, p.dark)
+                    .horizontal()
                     .border(1.)
                     .track_margin(8.),
             );
@@ -1603,14 +1648,7 @@ impl Desktop {
                     });
                 }
             })
-            .when(!compact, |body| {
-                body.child(list.child(scrollbar::scrollbar(
-                    "devices-scrollbar",
-                    &device_list,
-                    p.dark,
-                )))
-                .child(splitter)
-            })
+            .when(!compact, |body| body.child(list_view).child(splitter))
             .child(device_card)
             .into_any_element()
     }

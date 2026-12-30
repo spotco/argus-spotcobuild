@@ -5,8 +5,8 @@ use super::*;
 /// Utilization (%) an engine has to reach within the charts' span to be charted by smart display.
 const BUSY_PERCENT: f64 = 1.;
 const SHARE_DEFAULT: f32 = 0.6;
-const SHARE_MIN: f32 = 0.3;
-const SHARE_MAX: f32 = 0.85;
+const SHARE_MIN: f32 = 0.05;
+const SHARE_MAX: f32 = 0.95;
 /// Height of the handle between the engine and memory charts.
 const HANDLE: f32 = 18.;
 const LAYOUTS: [&str; 3] = ["grid", "focus", "rows"];

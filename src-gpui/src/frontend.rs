@@ -541,9 +541,13 @@ impl Desktop {
         let filters = tables::saved_filters(&prefs);
         let details_mode =
             DetailsMode::parse(&prefs.get("detailsPanel", Value::String("open".into())));
-        let details_width = prefs
-            .get("detailsWidth", f32::from(theme::dimension("detailsWidth")))
-            .clamp(Self::DETAILS_MIN_WIDTH, Self::DETAILS_MAX_WIDTH);
+        let saved_details_width =
+            prefs.get("detailsWidth", f32::from(theme::dimension("detailsWidth")));
+        let details_width = if saved_details_width.is_finite() {
+            saved_details_width.round().max(Self::DETAILS_MIN_WIDTH)
+        } else {
+            f32::from(theme::dimension("detailsWidth"))
+        };
         let nav_top = prefs.get::<String>("navPosition", "top".into()) == "top";
         let side_nav = SideNav::new(
             prefs.get("navExpanded", false),

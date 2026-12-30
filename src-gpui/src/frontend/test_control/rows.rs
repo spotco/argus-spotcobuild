@@ -120,7 +120,7 @@ impl Desktop {
         // The details pane's width, as dragging its edge sets it (test only).
         if let Some(width) = control["detailsWidth"].as_f64() {
             self.process.details_width =
-                PanelSize::new(Self::clamp_details_width(width as f32, window));
+                PanelSize::new(self.clamp_details_width(width as f32, window));
         }
         for key in [
             "navPosition",

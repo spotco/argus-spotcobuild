@@ -3,7 +3,7 @@
 pub const RAIL: f32 = 48.;
 pub const MIN: f32 = 80.;
 pub const DEFAULT: f32 = 184.;
-pub const MAX: f32 = 320.;
+pub const MAX: f32 = 1600.;
 
 /// Hysteresis decides where to settle on release. It never moves the
 /// divider while the pointer is still down.
@@ -156,7 +156,7 @@ mod tests {
 
     #[test]
     fn restore_keeps_older_widths_and_bounds_invalid_ones() {
-        for (saved, expected) in [(150., 150.), (0., MIN), (500., MAX), (f32::NAN, DEFAULT)] {
+        for (saved, expected) in [(150., 150.), (0., MIN), (2000., MAX), (f32::NAN, DEFAULT)] {
             assert_eq!(SideNav::new(true, saved).width(), expected);
         }
     }

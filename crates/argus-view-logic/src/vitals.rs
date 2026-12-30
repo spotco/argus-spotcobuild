@@ -4,26 +4,26 @@
 pub const GAP: f32 = 10.;
 pub const MIN: f32 = 56.;
 
-pub fn saved(height: f32, maximum: f32) -> f32 {
+pub fn saved(height: f32, default: f32) -> f32 {
     if height.is_finite() {
-        height.round().clamp(MIN, maximum)
+        height.round().max(MIN)
     } else {
-        maximum
+        default
     }
 }
 
 /// The tallest cards that fit in `limit`, which includes the splitter gap.
 /// Rounding up past a fractional limit, or saving the full maximum in a
 /// short window, would immediately hide the band.
-pub fn largest(limit: f32, maximum: f32) -> f32 {
-    saved((limit - GAP).floor(), maximum)
+pub fn largest(limit: f32, _default: f32) -> f32 {
+    (limit - GAP).floor().max(MIN)
 }
 
 /// While dragging, follow the pointer all the way to zero. Only a release
 /// below half the minimum card height changes the preference to hidden.
-pub fn release(total: f32, maximum: f32) -> Option<f32> {
+pub fn release(total: f32, limit_height: f32) -> Option<f32> {
     let height = total - GAP;
-    (height >= MIN / 2.).then(|| saved(height, maximum))
+    (height >= MIN / 2.).then(|| height.round().clamp(MIN, limit_height.max(MIN)))
 }
 
 /// Vertical layout shared by the chart overlay and its pointer targets.
@@ -63,7 +63,7 @@ mod tests {
     #[test]
     fn the_largest_height_never_exceeds_the_room_above_the_table() {
         assert_eq!(largest(GAP + 128., 128.), 128.);
-        assert_eq!(largest(GAP + 400., 128.), 128.);
+        assert_eq!(largest(GAP + 400., 128.), 400.);
         assert_eq!(largest(GAP + 91.6, 128.), 91.);
         assert_eq!(largest(GAP + MIN, 128.), MIN);
         // No splitter is offered here; the result still has to be a height.
@@ -76,9 +76,10 @@ mod tests {
         assert_eq!(release(GAP + 27.9, 128.), None);
         assert_eq!(release(GAP + 28., 128.), Some(MIN));
         assert_eq!(release(GAP + 91.6, 128.), Some(92.));
-        assert_eq!(release(550., 128.), Some(128.));
+        assert_eq!(release(550., 400.), Some(400.));
         assert_eq!(saved(f32::NAN, 128.), 128.);
         assert_eq!(saved(0., 128.), MIN);
+        assert_eq!(saved(300., 128.), 300.);
     }
 
     #[test]
