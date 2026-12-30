@@ -4,10 +4,8 @@ use super::*;
 
 /// What tells one tool's window from another as it opens.
 pub(in crate::frontend) struct ToolWindow {
-    /// Its size at first and the least it can be made, at an interface scale
-    /// of 100 %.
+    /// Its size at first, at an interface scale of 100 %.
     pub size: Size<f32>,
-    pub least: Size<f32>,
     /// Over the main window; otherwise in the middle of the primary screen,
     /// as the main one hidden in the tray is nowhere to open beside.
     pub beside: bool,
@@ -65,7 +63,7 @@ impl Desktop {
             focus: !test,
             show: !test,
             app_id: Some(self.options.identifier.clone()),
-            window_min_size: Some(within(tool.least)),
+            window_min_size: None,
             window_background: if crate::platform::supports_backdrop() {
                 WindowBackgroundAppearance::MicaBackdrop
             } else {

@@ -59,10 +59,6 @@ const SIZE: Size<f32> = Size {
     width: 1040.,
     height: 740.,
 };
-const LEAST: Size<f32> = Size {
-    width: 860.,
-    height: 480.,
-};
 /// The height of the title, with the monitors to choose from in it.
 const TITLE: f32 = 48.;
 /// The width of the settings beside the stage, and of the room around them.
@@ -297,7 +293,6 @@ impl Desktop {
         self.open_tool_window(
             ToolWindow {
                 size: SIZE,
-                least: LEAST,
                 beside: self.main_visible(),
                 creation: "monitor editor creation",
             },

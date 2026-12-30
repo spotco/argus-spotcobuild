@@ -28,8 +28,8 @@ impl WindowPlacement {
     pub fn valid(self) -> bool {
         let [left, top, right, bottom] = self.rect;
         self.rect.iter().all(|v| v.abs_diff(0) <= 100_000)
-            && (100..=32_768).contains(&(i64::from(right) - i64::from(left)))
-            && (100..=32_768).contains(&(i64::from(bottom) - i64::from(top)))
+            && (1..=32_768).contains(&(i64::from(right) - i64::from(left)))
+            && (1..=32_768).contains(&(i64::from(bottom) - i64::from(top)))
     }
 }
 

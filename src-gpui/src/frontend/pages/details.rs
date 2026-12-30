@@ -131,12 +131,14 @@ impl Desktop {
     /// Widest the pane can grow inside the process workspace card while keeping
     /// the splitter handle reachable on the left edge.
     pub(in crate::frontend) fn max_details_width(&self, window: &Window) -> f32 {
-        (f32::from(window.viewport_size().width)
+        let card = (f32::from(window.viewport_size().width)
             - self.chart_nav_width(window)
-            - PROCESS_CARD_CHROME
-            - DETAILS_MIN_LIST_WIDTH)
-            .max(Self::DETAILS_MIN_WIDTH)
+            - PROCESS_CARD_CHROME)
+            .max(1.);
+        (card - DETAILS_MIN_LIST_WIDTH)
+            .max(Self::DETAILS_MIN_WIDTH.min(card))
             .round()
+            .max(1.)
     }
 
     /// A saved or dragged width within the window's physical limits.
@@ -146,15 +148,17 @@ impl Desktop {
         } else {
             f32::from(theme::dimension("detailsWidth"))
         };
-        width.clamp(Self::DETAILS_MIN_WIDTH, self.max_details_width(window))
+        let max = self.max_details_width(window);
+        width.clamp(Self::DETAILS_MIN_WIDTH.min(max), max)
     }
 
     /// The width the pane occupies, bounded only so it stays inside the window.
     pub(in crate::frontend) fn details_display_width(&self, window: &Window) -> f32 {
+        let max = self.max_details_width(window);
         self.process
             .details_width
             .value
-            .clamp(Self::DETAILS_MIN_WIDTH, self.max_details_width(window))
+            .clamp(Self::DETAILS_MIN_WIDTH.min(max), max)
             .max(1.)
     }
 

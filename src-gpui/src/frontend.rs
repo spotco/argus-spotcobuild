@@ -1017,19 +1017,6 @@ pub(crate) fn run(
             // all of its languages read left to right.
             gpui_kit::base::LayoutDirection::Ltr.set_global(cx);
             theme::install_surface(cx);
-            let manifest = argus_app::config::manifest();
-            let minimum = size(
-                px(manifest["window"]["minWidth"]
-                    .as_f64()
-                    .expect("minimum width") as f32),
-                px(manifest["window"]["minHeight"]
-                    .as_f64()
-                    .expect("minimum height") as f32),
-            );
-            // Keep the minimum within the work area on small or high-DPI displays.
-            let minimum = cx.primary_display().map_or(minimum, |display| {
-                minimum.min(&display.visible_bounds().size)
-            });
             let opts = WindowOptions {
                 window_bounds: Some(WindowBounds::centered(
                     None,
@@ -1039,7 +1026,7 @@ pub(crate) fn run(
                 focus: !options.hidden && !options.test,
                 show: !options.hidden,
                 app_id: Some(options.identifier.clone()),
-                window_min_size: Some(minimum),
+                window_min_size: None,
                 inactive_frame_interval: None,
                 window_background: if crate::platform::supports_backdrop() {
                     WindowBackgroundAppearance::MicaBackdrop

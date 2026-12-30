@@ -24,10 +24,6 @@ const SIZE: Size<f32> = Size {
     width: 980.,
     height: 700.,
 };
-const LEAST: Size<f32> = Size {
-    width: 720.,
-    height: 460.,
-};
 /// How long cores chosen one after another are gathered before they are saved.
 const SAVE_AFTER: Duration = Duration::from_millis(400);
 /// How long a rule just deleted can be brought back.
@@ -211,7 +207,6 @@ impl Desktop {
         self.open_tool_window(
             ToolWindow {
                 size: SIZE,
-                least: LEAST,
                 beside: true,
                 creation: "rules window creation",
             },

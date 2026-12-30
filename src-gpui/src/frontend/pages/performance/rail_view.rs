@@ -850,7 +850,10 @@ impl Desktop {
     /// Widest the device sidebar can grow inside the performance page while keeping
     /// the splitter reachable.
     fn side_max(page: f32) -> f32 {
-        (page - PAGE_GAP - SIDE_MIN_CARD_WIDTH).max(SIDE_DRAG_MIN)
+        let room = page.max(1.);
+        (room - PAGE_GAP - SIDE_MIN_CARD_WIDTH)
+            .max(SIDE_DRAG_MIN.min(room))
+            .max(1.)
     }
 
     /// Clamps a dragged performance sidebar width to the page's physical bounds.
@@ -860,15 +863,17 @@ impl Desktop {
         } else {
             SIDE_DEFAULT
         };
-        width.clamp(SIDE_DRAG_MIN, Self::side_max(self.page_width(window)))
+        let max = Self::side_max(self.page_width(window));
+        width.clamp(SIDE_DRAG_MIN.min(max), max)
     }
 
     /// The device list's width: freely draggable across the page.
     fn side_width(&self, page: f32) -> f32 {
+        let max = Self::side_max(page);
         self.perf
             .sidebar_width
             .value
-            .clamp(SIDE_DRAG_MIN, Self::side_max(page))
+            .clamp(SIDE_DRAG_MIN.min(max), max)
             .round()
     }
 
